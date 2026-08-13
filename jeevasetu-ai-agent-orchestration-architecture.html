@@ -1,0 +1,1376 @@
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>JeevaSetu AI — Agent Orchestration Architecture</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #1f2328;
+    background: #ffffff;
+    padding: 32px 16px 48px;
+  }
+  .page { max-width: 760px; margin: 0 auto; }
+
+  h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { color: #57606a; font-size: 13px; margin-bottom: 28px; }
+  h2 { font-size: 15px; font-weight: 700; margin: 28px 0 10px; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
+  h3 { font-size: 13px; font-weight: 700; margin: 14px 0 6px; }
+
+  .badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  .badge-green  { background: #d1fae5; color: #065f46; }
+  .badge-yellow { background: #fef3c7; color: #92400e; }
+  .badge-orange { background: #ffedd5; color: #9a3412; }
+  .badge-red    { background: #fee2e2; color: #991b1b; }
+  .badge-blue   { background: #dbeafe; color: #1e40af; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+  .badge-gray   { background: #f3f4f6; color: #374151; }
+
+  /* Routing diagram */
+  .routing-box {
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 16px 20px;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 12px;
+    line-height: 1.9;
+    white-space: pre;
+    overflow-x: auto;
+    margin-bottom: 20px;
+  }
+
+  /* Agent cards */
+  .agent-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .agent-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #f7f8fa;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .agent-num {
+    font-size: 11px;
+    font-weight: 700;
+    color: #57606a;
+    background: #e5e7eb;
+    border-radius: 4px;
+    padding: 1px 6px;
+  }
+  .agent-name { font-weight: 700; font-size: 14px; }
+  .agent-invocation { margin-left: auto; font-size: 11px; color: #57606a; }
+  .agent-body { padding: 12px 14px; }
+  .agent-desc { color: #57606a; font-size: 13px; margin-bottom: 10px; }
+
+  .schema-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .schema-block {
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    padding: 8px 10px;
+  }
+  .schema-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #57606a;
+    margin-bottom: 5px;
+  }
+  .schema-field { font-size: 12px; line-height: 1.7; color: #1f2328; }
+  .schema-field span { color: #57606a; }
+
+  .tools-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .safety-list { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.8; color: #374151; }
+
+  /* Audit table */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 16px; }
+  th { background: #f7f8fa; text-align: left; padding: 7px 10px; border: 1px solid #e5e7eb; font-weight: 600; color: #374151; }
+  td { padding: 6px 10px; border: 1px solid #e5e7eb; color: #1f2328; vertical-align: top; }
+  tr:nth-child(even) td { background: #fafbfc; }
+
+  /* Why chain */
+  .why-box {
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 20px;
+  }
+  .why-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .why-arrow { color: #3b82d4; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+
+  .section-note {
+    background: #fff8e1;
+    border-left: 3px solid #f59e0b;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #78350f;
+    border-radius: 0 4px 4px 0;
+    margin-bottom: 14px;
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid #e5e7eb;
+    font-size: 12px;
+    color: #57606a;
+  }
+
+  /* ── DEMO MODE ─────────────────────────────────────────── */
+  .demo-launch-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #0f172a;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 28px;
+  }
+  .demo-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 3px rgba(34,197,94,.25);
+    flex-shrink: 0;
+  }
+  .demo-label {
+    flex: 1;
+    color: #e2e8f0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  .demo-sublabel {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 400;
+    display: block;
+    margin-top: 1px;
+  }
+  .btn-demo-start {
+    background: #3b82f6;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.2px;
+    transition: background 0.15s;
+  }
+  .btn-demo-start:hover { background: #2563eb; }
+  .btn-demo-start:disabled { background: #475569; cursor: default; }
+  .btn-demo-reset {
+    background: transparent;
+    color: #94a3b8;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+    display: none;
+  }
+  .btn-demo-reset:hover { color: #e2e8f0; border-color: #64748b; }
+  .btn-demo-reset.visible { display: inline-block; }
+
+  #demoPanel {
+    display: none;
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+  #demoPanel.active { display: block; }
+
+  .demo-panel-header {
+    background: #1e293b;
+    padding: 13px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid #334155;
+  }
+  .demo-panel-title { color: #f1f5f9; font-size: 14px; font-weight: 700; flex: 1; }
+  .demo-session-id  { font-family: "Courier New", monospace; font-size: 11px; color: #64748b; }
+  .demo-timer       { color: #22c55e; font-size: 13px; font-weight: 700; font-family: "Courier New", monospace; min-width: 52px; text-align: right; }
+
+  .demo-progress-wrap { padding: 10px 20px 4px; }
+  .demo-progress-track { height: 4px; background: #1e293b; border-radius: 2px; overflow: hidden; }
+  .demo-progress-fill  {
+    height: 100%; background: linear-gradient(90deg,#3b82f6,#22c55e);
+    border-radius: 2px; width: 0%;
+    transition: width 0.7s cubic-bezier(0.4,0,0.2,1);
+  }
+  .demo-progress-label {
+    color: #475569; font-size: 10px; margin-top: 5px; letter-spacing: 0.3px;
+    display: flex; justify-content: space-between;
+  }
+  .demo-progress-step { color: #334155; }
+
+  .demo-body {
+    display: grid;
+    grid-template-columns: 1fr 224px;
+    border-top: 1px solid #1e293b;
+  }
+
+  .demo-steps { padding: 16px 20px; border-right: 1px solid #1e293b; }
+  .demo-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 6px 0;
+    opacity: 0.28;
+    transition: opacity 0.4s;
+    position: relative;
+  }
+  .demo-step.active { opacity: 1; }
+  .demo-step.done   { opacity: 0.65; }
+
+  .demo-step-connector {
+    position: absolute; left: 11px; top: 26px;
+    width: 2px; height: calc(100% - 8px);
+    background: #1e293b;
+  }
+  .demo-step.done   .demo-step-connector { background: #166534; }
+  .demo-step.active .demo-step-connector { background: #1e40af; }
+
+  .demo-step-icon {
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid #334155; background: #1e293b;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: #475569;
+    flex-shrink: 0; transition: all 0.3s; position: relative; z-index: 1;
+  }
+  .demo-step.active .demo-step-icon { border-color: #3b82f6; background: #172554; color: #93c5fd; }
+  .demo-step.done   .demo-step-icon { border-color: #22c55e; background: #052e16; color: #4ade80; }
+
+  .demo-pulse-ring {
+    position: absolute; inset: -5px; border-radius: 50%;
+    border: 2px solid #3b82f6; opacity: 0;
+    animation: pulse-ring 1.4s ease-out infinite;
+  }
+  .demo-step.active .demo-pulse-ring { opacity: 1; }
+  .demo-step.done   .demo-pulse-ring { display: none; }
+
+  @keyframes pulse-ring {
+    0%   { transform: scale(0.8); opacity: 0.9; }
+    70%  { transform: scale(1.4); opacity: 0; }
+    100% { opacity: 0; }
+  }
+
+  .demo-step-body   { flex: 1; padding-top: 3px; }
+  .demo-step-name   { font-size: 12px; font-weight: 700; color: #64748b; transition: color 0.3s; line-height: 1.3; }
+  .demo-step.active .demo-step-name { color: #f1f5f9; }
+  .demo-step.done   .demo-step-name { color: #94a3b8; }
+
+  .demo-step-detail {
+    font-size: 11px; color: #475569; margin-top: 2px; line-height: 1.5;
+    display: none;
+  }
+  .demo-step.active .demo-step-detail { display: block; color: #7dd3fc; }
+  .demo-step.done   .demo-step-detail { display: block; color: #475569; }
+
+  .demo-step-tag {
+    font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 8px;
+    flex-shrink: 0; align-self: flex-start; margin-top: 5px;
+  }
+  .tag-voice    { background: #1e3a5f; color: #93c5fd; }
+  .tag-triage   { background: #1c1917; color: #a8a29e; }
+  .tag-severity { background: #2e1065; color: #c4b5fd; }
+  .tag-consult  { background: #052e16; color: #86efac; }
+  .tag-asha     { background: #431407; color: #fdba74; }
+  .tag-followup { background: #0c4a6e; color: #7dd3fc; }
+  .tag-cmd      { background: #1e293b; color: #94a3b8; }
+
+  /* ── right panel ──────────────────────────────────────── */
+  .demo-agents { padding: 14px 14px; overflow-y: auto; }
+  .demo-agents-title {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.7px; color: #475569; margin-bottom: 8px;
+  }
+  .demo-agent-row {
+    display: flex; align-items: center; gap: 7px;
+    padding: 7px 8px; border-radius: 5px; margin-bottom: 4px;
+    background: #1e293b; transition: background 0.3s;
+  }
+  .demo-agent-row.agent-running { background: #172554; }
+  .demo-agent-row.agent-done    { background: #052e16; }
+
+  .demo-agent-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #334155;
+    flex-shrink: 0; transition: background 0.3s;
+  }
+  .demo-agent-row.agent-running .demo-agent-dot { background: #3b82f6; animation: blink 0.8s step-start infinite; }
+  .demo-agent-row.agent-done    .demo-agent-dot { background: #22c55e; }
+
+  @keyframes blink { 50% { opacity: 0.15; } }
+
+  .demo-agent-name {
+    font-size: 11px; font-weight: 600; color: #475569; flex: 1;
+    font-family: "Courier New", monospace; transition: color 0.3s; line-height: 1.2;
+  }
+  .demo-agent-row.agent-running .demo-agent-name { color: #93c5fd; }
+  .demo-agent-row.agent-done    .demo-agent-name { color: #4ade80; }
+
+  .demo-agent-check {
+    font-size: 12px; color: transparent; font-weight: 700;
+    transition: color 0.3s; flex-shrink: 0;
+  }
+  .demo-agent-row.agent-done .demo-agent-check { color: #4ade80; }
+
+  /* collaboration callout */
+  .demo-collab-box {
+    margin-top: 12px; padding: 10px 8px;
+    background: #0c4a6e; border: 1px solid #0369a1;
+    border-radius: 5px; display: none;
+  }
+  .demo-collab-box.visible { display: block; }
+  .demo-collab-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #38bdf8; margin-bottom: 6px; }
+  .demo-collab-line  { font-size: 10px; color: #7dd3fc; line-height: 1.7; }
+
+  /* log history */
+  .demo-log {
+    border-top: 1px solid #1e293b;
+    padding: 8px 20px 12px;
+    font-family: "Courier New", monospace;
+    font-size: 11px; color: #475569; min-height: 60px; max-height: 96px;
+    overflow-y: auto; line-height: 1.65;
+  }
+  .log-entry { display: block; }
+  .log-entry::before { content: "▶  "; color: #3b82f6; }
+  .log-entry.log-ok::before   { content: "✓  "; color: #22c55e; }
+  .log-entry.log-warn::before { content: "⚑  "; color: #f59e0b; }
+  .log-entry { color: #94a3b8; }
+  .log-entry.log-ok   { color: #86efac; }
+  .log-entry.log-warn { color: #fcd34d; }
+
+  .demo-complete {
+    display: none; margin: 12px 20px 8px;
+    background: #052e16; border: 1px solid #166534;
+    border-radius: 8px; padding: 14px 16px;
+  }
+  .demo-complete.visible { display: block; }
+  .demo-complete-title { color: #4ade80; font-weight: 700; font-size: 13px; margin-bottom: 10px; }
+  .demo-stats { display: flex; gap: 20px; flex-wrap: wrap; }
+  .demo-stat-value { font-size: 20px; font-weight: 700; color: #4ade80; font-family: "Courier New", monospace; line-height: 1.1; }
+  .demo-stat-label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }
+
+  /* keyboard hint */
+  .demo-hint {
+    font-size: 10px; color: #1e3a5f; text-align: right;
+    padding: 4px 20px 0; letter-spacing: 0.2px;
+  }
+  .demo-hint kbd {
+    background: #1e293b; border: 1px solid #334155;
+    border-radius: 3px; padding: 0 4px; font-family: "Courier New", monospace;
+    font-size: 10px; color: #64748b;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>JeevaSetu AI — Agent Orchestration Layer</h1>
+  <p class="subtitle">7-agent deterministic pipeline · IBM Granite · Rural Gujarat Healthcare · Preliminary triage only — NOT medical diagnosis</p>
+
+  <!-- ── DEMO LAUNCH BAR ──────────────────────────────────── -->
+  <div class="demo-launch-bar">
+    <div class="demo-dot"></div>
+    <div class="demo-label">
+      Hackathon Demo Mode
+      <span class="demo-sublabel">3-minute guided walkthrough · Priya Ben, Anand village, Kutch · YELLOW risk · pre-cached data</span>
+    </div>
+    <button class="btn-demo-reset" id="btnReset" onclick="demoReset()">↺ Reset Demo</button>
+    <button class="btn-demo-start" id="btnStart" onclick="demoStart()">▶ Start Demo</button>
+  </div>
+
+  <!-- ── DEMO PANEL ───────────────────────────────────────── -->
+  <div id="demoPanel">
+
+    <div class="demo-panel-header">
+      <div class="demo-panel-title">🩺 Live Patient Journey — Anand Village, Kutch, Gujarat</div>
+      <div class="demo-session-id" id="demoSessionId">session: —</div>
+      <div class="demo-timer" id="demoTimer">0:00</div>
+    </div>
+
+    <div class="demo-progress-wrap">
+      <div class="demo-progress-track">
+        <div class="demo-progress-fill" id="demoProgress"></div>
+      </div>
+      <div class="demo-progress-label">
+        <span id="demoProgressLabel">Waiting to start…</span>
+        <span class="demo-progress-step" id="demoProgressStep"></span>
+      </div>
+    </div>
+    <div class="demo-hint">Press <kbd>Space</kbd> or <kbd>→</kbd> to advance · <kbd>Esc</kbd> to reset</div>
+
+    <div class="demo-body">
+
+      <!-- LEFT: journey steps -->
+      <div class="demo-steps" id="demoSteps">
+
+        <div class="demo-step" id="step-0">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>📍</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Remote Village — Anand, Kutch</div>
+            <div class="demo-step-detail">Patient: Priya Ben, F/28 · village population 340 · nearest PHC 18 km</div>
+          </div>
+          <span class="demo-step-tag tag-cmd">ORIGIN</span>
+        </div>
+
+        <div class="demo-step" id="step-1">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>🎤</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Patient speaks Gujarati</div>
+            <div class="demo-step-detail">"મને તાવ છે, ત્રણ દિવસથી શ્વાસ ચઢે છે" — fever + breathlessness · 3 days · ASHA device</div>
+          </div>
+          <span class="demo-step-tag tag-voice">VOICE</span>
+        </div>
+
+        <div class="demo-step" id="step-2">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>📝</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Voice transcription</div>
+            <div class="demo-step-detail">VoiceTriageAgent · locale=gu · duration=8.4 s · IBM Granite NLP · confidence 0.88</div>
+          </div>
+          <span class="demo-step-tag tag-voice">AGENT 1</span>
+        </div>
+
+        <div class="demo-step" id="step-3">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>🔍</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Symptoms extracted</div>
+            <div class="demo-step-detail">symptoms=[fever, breathlessness] · duration=3 days · warning_signs=[shortness_of_breath] · sex=F age=28</div>
+          </div>
+          <span class="demo-step-tag tag-triage">EXTRACT</span>
+        </div>
+
+        <div class="demo-step" id="step-4">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>🤖</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">AI triage</div>
+            <div class="demo-step-detail">Rule-based floor: YELLOW (75%) · IBM Granite: YELLOW (82%) · conservative merge applied</div>
+          </div>
+          <span class="demo-step-tag tag-severity">AGENT 2</span>
+        </div>
+
+        <div class="demo-step" id="step-5">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>⚠️</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Risk classification: YELLOW — Moderate</div>
+            <div class="demo-step-detail">routing_decision=CONSULT · requires_human_review=true · SeverityAgent complete</div>
+          </div>
+          <span class="demo-step-tag tag-severity">YELLOW</span>
+        </div>
+
+        <div class="demo-step" id="step-6">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>🧠</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Agent reasoning — WHY chain recorded</div>
+            <div class="demo-step-detail">Orchestrator advances state machine · 5 reasoning steps logged · audit entry written to DB</div>
+          </div>
+          <span class="demo-step-tag tag-triage">ORCHESTRATOR</span>
+        </div>
+
+        <div class="demo-step" id="step-7">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>👩‍⚕️</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Human medical review recommended</div>
+            <div class="demo-step-detail">requires_human_review=true · non-negotiable safety constraint · disclaimer attached</div>
+          </div>
+          <span class="demo-step-tag tag-cmd">SAFETY</span>
+        </div>
+
+        <div class="demo-step" id="step-8">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>📞</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Teleconsultation requested</div>
+            <div class="demo-step-detail">TeleconsultAgent · Dr. Mihir Shah · PHC Bhuj · priority=routine · wait=45 min · mode=audio · tc-a3f9b2</div>
+          </div>
+          <span class="demo-step-tag tag-consult">AGENT 3</span>
+        </div>
+
+        <div class="demo-step" id="step-9">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>🏥</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">ASHA worker notified</div>
+            <div class="demo-step-detail">AshaAssistantAgent · Meena Devi (worker-0041) · WhatsApp alert sent · action items dispatched</div>
+          </div>
+          <span class="demo-step-tag tag-asha">AGENT 6</span>
+        </div>
+
+        <div class="demo-step" id="step-10">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>🗓️</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Follow-up created</div>
+            <div class="demo-step-detail">FollowupAgent · due=3 days · channel=whatsapp · urgency=routine · message generated in Gujarati + English</div>
+          </div>
+          <span class="demo-step-tag tag-followup">AGENT 5</span>
+        </div>
+
+        <div class="demo-step" id="step-11">
+          <div class="demo-step-connector"></div>
+          <div class="demo-step-icon"><div class="demo-pulse-ring"></div>🖥️</div>
+          <div class="demo-step-body">
+            <div class="demo-step-name">Command center updated</div>
+            <div class="demo-step-detail">PHC Bhuj dashboard · session su-8k2m · 6 audit rows persisted · WHY chain available · pipeline complete</div>
+          </div>
+          <span class="demo-step-tag tag-cmd">COMPLETE</span>
+        </div>
+
+      </div><!-- /demo-steps -->
+
+      <!-- RIGHT: agent activity timeline -->
+      <div class="demo-agents">
+        <div class="demo-agents-title">Agent Activity</div>
+
+        <div class="demo-agent-row" id="agent-voice">
+          <div class="demo-agent-dot"></div>
+          <div class="demo-agent-name">VOICE AGENT</div>
+          <div class="demo-agent-check">✓</div>
+        </div>
+        <div class="demo-agent-row" id="agent-triage">
+          <div class="demo-agent-dot"></div>
+          <div class="demo-agent-name">TRIAGE AGENT</div>
+          <div class="demo-agent-check">✓</div>
+        </div>
+        <div class="demo-agent-row" id="agent-severity">
+          <div class="demo-agent-dot"></div>
+          <div class="demo-agent-name">SEVERITY AGENT</div>
+          <div class="demo-agent-check">✓</div>
+        </div>
+        <div class="demo-agent-row" id="agent-teleconsult">
+          <div class="demo-agent-dot"></div>
+          <div class="demo-agent-name">TELECONSULT AGENT</div>
+          <div class="demo-agent-check">✓</div>
+        </div>
+        <div class="demo-agent-row" id="agent-asha">
+          <div class="demo-agent-dot"></div>
+          <div class="demo-agent-name">ASHA AGENT</div>
+          <div class="demo-agent-check">✓</div>
+        </div>
+        <div class="demo-agent-row" id="agent-followup">
+          <div class="demo-agent-dot"></div>
+          <div class="demo-agent-name">FOLLOW-UP AGENT</div>
+          <div class="demo-agent-check">✓</div>
+        </div>
+
+        <!-- collaboration callout — shown once 3+ agents are done -->
+        <div class="demo-collab-box" id="demoCollabBox">
+          <div class="demo-collab-title">⬡ Multi-Agent Collaboration</div>
+          <div class="demo-collab-line" id="demoCollabLine">Orchestrator coordinating agents…</div>
+        </div>
+
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
+          <div class="demo-agents-title">Architecture</div>
+          <div style="font-size:10px;color:#475569;line-height:1.7;">
+            <span style="color:#93c5fd;">Orchestrator</span> is sole caller.<br>
+            Agents never call each other.<br>
+            Every step is audit-logged.
+          </div>
+        </div>
+      </div><!-- /demo-agents -->
+
+    </div><!-- /demo-body -->
+
+    <!-- completion card -->
+    <div class="demo-complete" id="demoComplete">
+      <div class="demo-complete-title">✓ Demo complete — 6 agents collaborated successfully</div>
+      <div class="demo-stats">
+        <div><div class="demo-stat-value">6</div><div class="demo-stat-label">Agents invoked</div></div>
+        <div><div class="demo-stat-value">12</div><div class="demo-stat-label">Pipeline steps</div></div>
+        <div><div class="demo-stat-value" id="statTime">—</div><div class="demo-stat-label">Wall time</div></div>
+        <div><div class="demo-stat-value">YELLOW</div><div class="demo-stat-label">Risk level</div></div>
+        <div><div class="demo-stat-value">0</div><div class="demo-stat-label">API calls (demo)</div></div>
+      </div>
+    </div>
+
+    <!-- running log history -->
+    <div class="demo-log" id="demoLog">
+      <span class="log-entry" style="color:#334155;"> Demo ready — Press ▶ Start Demo to begin the 3-minute walkthrough.</span>
+    </div>
+
+  </div><!-- /demoPanel -->
+
+  
+  <h2>Routing Architecture</h2>
+  <div class="routing-box">Patient voice/text input
+        │
+        ▼
+[1] VoiceTriageAgent ─── symptom extraction, language detection, age/sex
+        │
+        ▼
+[2] SeverityAgent ────── 4-level risk: GREEN | YELLOW | ORANGE | RED
+        │
+   ┌────┴─────────────────────────────────┐
+   │          RoutingDecision              │
+   ├─ ROUTINE  ──────────────────────────►│ [5] FollowupAgent (chronic only)
+   ├─ CONSULT  ──────────────────────────►│ [3] TeleconsultAgent → [5] FollowupAgent
+   ├─ URGENT   ──────────────────────────►│ [3] TeleconsultAgent → [4] StockAgent → [5] FollowupAgent
+   └─ EMERGENCY ─────────────────────────►│ [7] EmergencyAgent → [3] TeleconsultAgent → [5] FollowupAgent
+                                           │
+                                           ▼
+                                    Human clinician
+
+[6] AshaAssistantAgent ─── on-demand only (separate endpoint, never in triage flow)
+
+RULE: Agents NEVER call each other.
+      Only the Orchestrator advances the state machine.</div>
+
+  
+  <h2>WHY Chain — Explainability Example</h2>
+  <div class="why-box">
+    <div class="why-step"><span class="why-arrow">→</span><span>Phase 1: VoiceTriageAgent — extracting structured symptoms from input</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Extraction complete: symptoms=[fever, body ache], duration=3 days, warning_signs=[]</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Phase 2: SeverityAgent — classifying risk level from extracted symptoms</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Risk classification: yellow | Rule-based floor: YELLOW (75%) | IBM Granite: YELLOW (82%) | Conservative merge applied.</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Routing decision: CONSULT based on risk level YELLOW</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Phase 3: TeleconsultAgent — scheduling consultation</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Consultation scheduled: priority=routine, wait=45m, doctor=Dr. Mihir Shah</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Phase 5: FollowupAgent — scheduling patient follow-up reminder</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Follow-up scheduled: urgency=routine, due=3 days, channel=whatsapp</span></div>
+    <div class="why-step"><span class="why-arrow">→</span><span>Human review flagged — ASHA worker or PHC clinician must review this assessment</span></div>
+  </div>
+
+  
+  <h2>Agent Definitions</h2>
+
+  
+  <div class="agent-card">
+    <div class="agent-header">
+      <span class="agent-num">1</span>
+      <span class="agent-name">VoiceTriageAgent</span>
+      <span class="badge badge-blue">voice_triage_agent</span>
+      <span class="agent-invocation">Always first — every triage run</span>
+    </div>
+    <div class="agent-body">
+      <p class="agent-desc">Extracts structured symptom data from raw voice/text input using regex fast-path + IBM Granite LLM. Detects language (Gujarati/Hindi/English), age, sex, duration, and warning signs.</p>
+      <div class="schema-row">
+        <div class="schema-block">
+          <div class="schema-label">Input</div>
+          <div class="schema-field">symptoms_raw <span>str (≤500 chars to LLM)</span><br />locale <span>gu | hi | en</span><br />patient_context <span>PatientContext | None</span><br />audio_duration_secs <span>float | None (NOT bytes)</span></div>
+        </div>
+        <div class="schema-block">
+          <div class="schema-label">Output</div>
+          <div class="schema-field">symptoms <span>list[str]</span><br />duration <span>str | None</span><br />warning_signs <span>list[str]</span><br />age_extracted / sex_extracted<br />language_detected <span>str</span><br />confidence <span>0.6 (regex) → 0.88 (LLM)</span></div>
+        </div>
+      </div>
+      <div class="tools-row">
+        <span class="badge badge-gray">symptom_extractor</span>
+        <span class="badge badge-gray">language_detector</span>
+        <span class="badge badge-gray">age_sex_extractor</span>
+      </div>
+      <ul class="safety-list">
+        <li>Raw audio bytes are NEVER stored — duration only</li>
+        <li>All extracted data is marked "preliminary extraction"</li>
+        <li>Symptom text truncated to 500 chars before LLM</li>
+      </ul>
+    </div>
+  </div>
+
+  
+  <div class="agent-card">
+    <div class="agent-header">
+      <span class="agent-num">2</span>
+      <span class="agent-name">SeverityAgent</span>
+      <span class="badge badge-blue">severity_agent</span>
+      <span class="agent-invocation">Always second — every triage run</span>
+    </div>
+    <div class="agent-body">
+      <p class="agent-desc">Classifies symptoms into 4 risk levels. Rule-based classifier is the safety floor — IBM Granite can only increase severity, never decrease below rule result. Conservative merge always applied.</p>
+      <div class="schema-row">
+        <div class="schema-block">
+          <div class="schema-label">Input</div>
+          <div class="schema-field">triage_output <span>VoiceTriageOutput</span><br />patient_context <span>PatientContext | None</span><br />session_id <span>str | None</span></div>
+        </div>
+        <div class="schema-block">
+          <div class="schema-label">Output</div>
+          <div class="schema-field">risk_level <span>GREEN|YELLOW|ORANGE|RED</span><br />routing_decision <span>ROUTINE|CONSULT|URGENT|EMERGENCY</span><br />reasoning <span>list[str] — full WHY chain</span><br />requires_human_review <span>True for non-GREEN</span><br />disclaimer <span>hard-coded, never LLM</span></div>
+        </div>
+      </div>
+      <div class="tools-row">
+        <span class="badge badge-gray">rule_based_classifier</span>
+        <span class="badge badge-gray">llm_classifier</span>
+        <span class="badge badge-gray">conservative_merge</span>
+      </div>
+      <ul class="safety-list">
+        <li>Rule-based result is the safety floor — LLM cannot reduce severity</li>
+        <li>requires_human_review is True for yellow, orange, red — non-negotiable</li>
+        <li>Disclaimer is hard-coded — LLM cannot override it</li>
+        <li>LLM skipped if rule gives RED with ≥90% confidence</li>
+      </ul>
+    </div>
+  </div>
+
+  
+  <div class="agent-card">
+    <div class="agent-header">
+      <span class="agent-num">3</span>
+      <span class="agent-name">TeleconsultAgent</span>
+      <span class="badge badge-blue">teleconsult_agent</span>
+      <span class="agent-invocation">CONSULT · URGENT · EMERGENCY</span>
+    </div>
+    <div class="agent-body">
+      <p class="agent-desc">Schedules a teleconsultation slot. Queries PHC doctor availability from DB (mock fallback for prototype). RED → immediate (0 min wait, video forced). ORANGE → urgent (15 min). YELLOW → routine (45 min).</p>
+      <div class="schema-row">
+        <div class="schema-block">
+          <div class="schema-label">Input</div>
+          <div class="schema-field">severity_output <span>SeverityOutput</span><br />patient_context <span>PatientContext | None</span><br />preferred_mode <span>video | audio | chat</span></div>
+        </div>
+        <div class="schema-block">
+          <div class="schema-label">Output</div>
+          <div class="schema-field">consult_id <span>tc-{uuid}</span><br />doctor_name / phc_name / phc_phone<br />priority <span>immediate | urgent | routine</span><br />wait_mins <span>int</span><br />mode <span>video forced for RED</span></div>
+        </div>
+      </div>
+      <div class="tools-row">
+        <span class="badge badge-gray">availability_checker</span>
+        <span class="badge badge-gray">slot_allocator</span>
+        <span class="badge badge-gray">priority_queue</span>
+      </div>
+      <ul class="safety-list">
+        <li>RED cases always receive immediate priority — never routine</li>
+        <li>Booking is advisory until confirmed by a clinician</li>
+        <li>Never replaces clinical evaluation</li>
+      </ul>
+    </div>
+  </div>
+
+  
+  <div class="agent-card">
+    <div class="agent-header">
+      <span class="agent-num">4</span>
+      <span class="agent-name">StockAgent</span>
+      <span class="badge badge-blue">stock_agent</span>
+      <span class="agent-invocation">URGENT only</span>
+    </div>
+    <div class="agent-body">
+      <p class="agent-desc">Maps symptoms to relevant medicines and checks PHC inventory. Flags critical shortages, suggests alternative PHC. Does NOT prescribe.</p>
+      <div class="schema-row">
+        <div class="schema-block">
+          <div class="schema-label">Input</div>
+          <div class="schema-field">severity_output <span>SeverityOutput</span><br />phc_id <span>str</span><br />symptoms <span>list[str]</span></div>
+        </div>
+        <div class="schema-block">
+          <div class="schema-label">Output</div>
+          <div class="schema-field">critical_items <span>list[StockItem]</span><br />reorder_recommended <span>list[str]</span><br />alternative_phc_id <span>str | None</span><br />summary <span>str</span></div>
+        </div>
+      </div>
+      <div class="tools-row">
+        <span class="badge badge-gray">stock_checker</span>
+        <span class="badge badge-gray">medicine_mapper</span>
+        <span class="badge badge-gray">alternative_phc_finder</span>
+      </div>
+      <ul class="safety-list">
+        <li>Does NOT prescribe medicines or recommend dosages</li>
+        <li>Provides availability information only</li>
+        <li>Critical shortages flagged for ASHA notification</li>
+      </ul>
+    </div>
+  </div>
+
+  
+  <div class="agent-card">
+    <div class="agent-header">
+      <span class="agent-num">5</span>
+      <span class="agent-name">FollowupAgent</span>
+      <span class="badge badge-blue">followup_agent</span>
+      <span class="agent-invocation">YELLOW+ or chronic conditions</span>
+    </div>
+    <div class="agent-body">
+      <p class="agent-desc">Generates personalised Gujarati and English follow-up reminder messages. Schedules channel (WhatsApp/SMS/call) and urgency based on risk. Persists to DB when patient_id is present.</p>
+      <div class="schema-row">
+        <div class="schema-block">
+          <div class="schema-label">Input</div>
+          <div class="schema-field">patient_context <span>PatientContext</span><br />severity_output <span>SeverityOutput</span><br />chronic_conditions <span>list[str]</span></div>
+        </div>
+        <div class="schema-block">
+          <div class="schema-label">Output</div>
+          <div class="schema-field">due_date <span>ISO datetime</span><br />channel <span>whatsapp | sms | call</span><br />message_gu + message_en<br />urgency <span>urgent | priority | routine</span></div>
+        </div>
+      </div>
+      <div class="tools-row">
+        <span class="badge badge-gray">followup_scheduler</span>
+        <span class="badge badge-gray">message_generator</span>
+        <span class="badge badge-gray">channel_selector</span>
+      </div>
+      <ul class="safety-list">
+        <li>Messages contain NO clinical instructions or medicine names</li>
+        <li>Warm and respectful tone</li>
+        <li>ASHA worker reviews messages before delivery in production</li>
+      </ul>
+    </div>
+  </div>
+
+  
+  <div class="agent-card">
+    <div class="agent-header">
+      <span class="agent-num">6</span>
+      <span class="agent-name">AshaAssistantAgent</span>
+      <span class="badge badge-purple">asha_assistant_agent</span>
+      <span class="agent-invocation">On-demand (separate endpoint)</span>
+    </div>
+    <div class="agent-body">
+      <p class="agent-desc">Answers ASHA worker queries about patients, protocols, and referral pathways. Responds in Gujarati, Hindi, or English. Quick-response cache for emergency protocols. IBM Granite for contextual guidance.</p>
+      <div class="schema-row">
+        <div class="schema-block">
+          <div class="schema-label">Input</div>
+          <div class="schema-field">query <span>str (ASHA worker question)</span><br />context <span>dict (patient summary)</span><br />asha_worker_id <span>str | None</span><br />locale <span>gu | hi | en</span></div>
+        </div>
+        <div class="schema-block">
+          <div class="schema-label">Output</div>
+          <div class="schema-field">response <span>str (in worker's language)</span><br />action_items <span>list[str]</span><br />resources <span>list[{title, description}]</span><br />requires_escalation <span>bool</span></div>
+        </div>
+      </div>
+      <div class="tools-row">
+        <span class="badge badge-gray">patient_summariser</span>
+        <span class="badge badge-gray">protocol_retriever</span>
+        <span class="badge badge-gray">ibm_granite_chat</span>
+      </div>
+      <ul class="safety-list">
+        <li>Responses are informational — ASHA makes all clinical decisions</li>
+        <li>Never recommends specific medicine dosages</li>
+        <li>Always escalates RED/ORANGE to qualified clinician</li>
+        <li>Conversations audit-logged but not stored verbatim</li>
+        <li>NOT part of the main triage pipeline</li>
+      </ul>
+    </div>
+  </div>
+
+  
+  <div class="agent-card">
+    <div class="agent-header">
+      <span class="agent-num">7</span>
+      <span class="agent-name">EmergencyAgent</span>
+      <span class="badge badge-red">emergency_agent</span>
+      <span class="agent-invocation">EMERGENCY (RED) only</span>
+    </div>
+    <div class="agent-body">
+      <p class="agent-desc">Coordinates immediate emergency response. Notifies ASHA worker, alerts PHC command center via WebSocket, selects symptom-specific patient instructions (cardiac / stroke / breathing / default).</p>
+      <div class="schema-row">
+        <div class="schema-block">
+          <div class="schema-label">Input</div>
+          <div class="schema-field">severity_output <span>SeverityOutput (RED only)</span><br />patient_context <span>PatientContext | None</span><br />nearest_phc <span>dict | None</span></div>
+        </div>
+        <div class="schema-block">
+          <div class="schema-label">Output</div>
+          <div class="schema-field">escalation_id <span>esc-{uuid}</span><br />instructions <span>list[str] — bystander steps</span><br />asha_notified <span>bool</span><br />phc_alerted <span>bool</span><br />disclaimer <span>hard-coded, always present</span></div>
+        </div>
+      </div>
+      <div class="tools-row">
+        <span class="badge badge-gray">asha_notifier</span>
+        <span class="badge badge-gray">phc_alerter</span>
+        <span class="badge badge-gray">nearest_facility_finder</span>
+        <span class="badge badge-gray">emergency_instructions</span>
+      </div>
+      <ul class="safety-list">
+        <li>Only invoked for RED risk — safety guard in _run() logs warning if called otherwise</li>
+        <li>Instructions are general safety measures — NOT clinical procedures</li>
+        <li>Hard-coded disclaimer always included — LLM cannot override</li>
+        <li>ASHA notification failure does NOT block patient instructions</li>
+        <li>Audit trail is mandatory and immediate</li>
+      </ul>
+    </div>
+  </div>
+
+  
+  <h2>Audit Trail — agent_audit_logs</h2>
+  <div class="section-note">Every agent action writes one immutable row. Raw audio is NEVER stored. input_summary and output_summary are truncated to ≤500 chars. No PII fields in audit payloads.</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Field</th>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>timestamp</td><td>datetime (UTC)</td><td>When the action occurred — immutable</td></tr>
+      <tr><td>patient_id</td><td>str | null</td><td>Patient this action relates to — nullable (anonymous triage allowed)</td></tr>
+      <tr><td>session_id</td><td>str | null</td><td>Orchestration session ID — groups all steps in one triage run</td></tr>
+      <tr><td>agent</td><td>str</td><td>Which agent acted (e.g. "severity_agent")</td></tr>
+      <tr><td>action</td><td>str</td><td>What was done (e.g. "severity_classified", "emergency_escalated")</td></tr>
+      <tr><td>input_summary</td><td>text ≤500ch</td><td>Truncated input — never raw audio, never full PII</td></tr>
+      <tr><td>output_summary</td><td>text ≤500ch</td><td>Truncated result description</td></tr>
+      <tr><td>reason</td><td>text</td><td><strong>WHY</strong> this action was taken — human-readable explainability</td></tr>
+      <tr><td>confidence</td><td>float 0–1</td><td>Agent confidence at time of action</td></tr>
+      <tr><td>human_review_required</td><td>bool</td><td>True for all YELLOW / ORANGE / RED outcomes — non-negotiable rule</td></tr>
+      <tr><td>risk_level</td><td>str | null</td><td>Risk level at time of action</td></tr>
+      <tr><td>extra</td><td>JSON</td><td>Additional metadata (AI provider, routing decision, PHC ID, etc.)</td></tr>
+    </tbody>
+  </table>
+  <p style="font-size:12px;color:#57606a;margin-bottom:20px">Persisted to PostgreSQL via <code>audit.persist_audit_entry()</code>. Also emitted to structured log (structlog/JSON). API: <code>GET /api/v1/orchestrate/audit</code> — accessible to phc_staff and administrator roles.</p>
+
+  
+  <h2>4-Level Risk Scale</h2>
+  <table>
+    <thead>
+      <tr><th>Level</th><th>Label</th><th>Routing</th><th>Human Review</th><th>Action</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="badge badge-green">GREEN</span></td>
+        <td>Low Risk</td>
+        <td>ROUTINE</td>
+        <td>Optional (chronic patients only)</td>
+        <td>Self-care guidance, optional follow-up</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-yellow">YELLOW</span></td>
+        <td>Moderate Risk</td>
+        <td>CONSULT</td>
+        <td>Required</td>
+        <td>Teleconsult within 24-48h, follow-up scheduled</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-orange">ORANGE</span></td>
+        <td>Elevated Risk</td>
+        <td>URGENT</td>
+        <td>Required</td>
+        <td>Same-day teleconsult, stock check, follow-up</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-red">RED</span></td>
+        <td>Emergency</td>
+        <td>EMERGENCY</td>
+        <td>Mandatory</td>
+        <td>EmergencyAgent → immediate teleconsult → follow-up</td>
+      </tr>
+    </tbody>
+  </table>
+
+  
+  <h2>Safety Model</h2>
+  <table>
+    <thead>
+      <tr><th>Constraint</th><th>Enforcement</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>No medical diagnosis</td><td>Forbidden field name in all schemas. "diagnosis" never appears in output.</td></tr>
+      <tr><td>Disclaimer always present</td><td>Hard-coded constant in contracts.py — LLM cannot generate or override it.</td></tr>
+      <tr><td>Rule-based severity floor</td><td>LLM result merged with rule result — higher severity always wins.</td></tr>
+      <tr><td>No raw audio stored</td><td>VoiceTriageAgent accepts duration_secs only — never audio bytes.</td></tr>
+      <tr><td>Human review for non-green</td><td>requires_human_review=True is set by code, not by LLM, for all YELLOW/ORANGE/RED.</td></tr>
+      <tr><td>Agents don't call each other</td><td>Orchestrator is the sole state machine — agents only receive inputs, return outputs.</td></tr>
+      <tr><td>Audit every action</td><td>BaseAgent._make_audit() called in every agent._run() — cannot be skipped.</td></tr>
+      <tr><td>PII not in audit</td><td>input_summary/output_summary truncated to 500 chars — never includes names or phone numbers.</td></tr>
+    </tbody>
+  </table>
+
+  
+  <h2>File Map</h2>
+  <table>
+    <thead><tr><th>File</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td>app/agents/contracts.py</td><td>All input/output schemas, enums, AuditEntry, OrchestrationState, OrchestrationResult</td></tr>
+      <tr><td>app/agents/base.py</td><td>BaseAgent — timing, step recording, audit entry creation</td></tr>
+      <tr><td>app/agents/audit.py</td><td>build_audit_entry(), persist_audit_entry() — log + DB write</td></tr>
+      <tr><td>app/agents/orchestrator.py</td><td>Deterministic state machine — the only caller of agents</td></tr>
+      <tr><td>app/agents/voice_triage_agent.py</td><td>Agent 1 — symptom extraction</td></tr>
+      <tr><td>app/agents/severity_agent.py</td><td>Agent 2 — 4-level risk classification</td></tr>
+      <tr><td>app/agents/teleconsult_agent.py</td><td>Agent 3 — consultation scheduling</td></tr>
+      <tr><td>app/agents/stock_agent.py</td><td>Agent 4 — medicine availability</td></tr>
+      <tr><td>app/agents/followup_agent.py</td><td>Agent 5 — patient follow-up reminders</td></tr>
+      <tr><td>app/agents/asha_assistant_agent.py</td><td>Agent 6 — ASHA worker advisory</td></tr>
+      <tr><td>app/agents/emergency_agent.py</td><td>Agent 7 — emergency escalation</td></tr>
+      <tr><td>app/risk/classifier.py</td><td>Rule-based classifier — offline, safety floor</td></tr>
+      <tr><td>app/ai/providers/ibm_granite.py</td><td>IBM watsonx.ai / Granite integration</td></tr>
+      <tr><td>app/api/v1/orchestrate.py</td><td>REST endpoints: POST /triage, POST /asha-query, GET /audit</td></tr>
+      <tr><td>alembic/versions/0001_initial_schema.py</td><td>Core table migrations</td></tr>
+      <tr><td>alembic/versions/0002_agent_audit_logs.py</td><td>agent_audit_logs table + indexes</td></tr>
+      <tr><td>tests/test_orchestrator.py</td><td>49 tests — per-agent + orchestrator + safety + audit + WHY chain</td></tr>
+    </tbody>
+  </table>
+
+  <footer>Made with IBM Bob</footer>
+</div>
+
+<script>
+/* ─────────────────────────────────────────────────────────────
+   JeevaSetu — Hackathon Demo Engine v2
+   Deterministic, fully pre-cached, zero API calls.
+   Total runtime: ~180 s (3 min).  Can be advanced with Space/→.
+   ───────────────────────────────────────────────────────────── */
+
+var DEMO_SESSION = 'su-8k2m-' + Math.random().toString(36).slice(2,6);
+
+/* ── Pre-cached script ─────────────────────────────────────── */
+var DEMO_SCRIPT = [
+  {
+    step: 0,
+    label: 'Initialising session…',
+    log: 'session ' + DEMO_SESSION + ' opened · patient=Priya Ben · locale=gu · 0 API calls',
+    logClass: '',
+    agentStart: null, agentDone: null,
+    collab: null,
+    duration: 5000
+  },
+  {
+    step: 1,
+    label: 'Receiving Gujarati voice input…',
+    log: 'ASHA device → voice input received · 8.4 s audio · gujarati detected · raw audio NOT stored',
+    logClass: '',
+    agentStart: 'voice', agentDone: null,
+    collab: null,
+    duration: 12000
+  },
+  {
+    step: 2,
+    label: 'VOICE AGENT running — IBM Granite NLP…',
+    log: 'VOICE AGENT → extracting structured symptoms · IBM Granite · locale=gu · confidence target 0.88',
+    logClass: '',
+    agentStart: null, agentDone: 'voice',
+    collab: null,
+    duration: 18000
+  },
+  {
+    step: 3,
+    label: 'Symptoms extracted',
+    log: 'VOICE AGENT ✓ → symptoms=[fever,breathlessness] · duration=3d · warning_signs=[shortness_of_breath] · confidence=0.88',
+    logClass: 'log-ok',
+    agentStart: 'triage', agentDone: null,
+    collab: null,
+    duration: 10000
+  },
+  {
+    step: 4,
+    label: 'TRIAGE + SEVERITY AGENTS running…',
+    log: 'TRIAGE AGENT → passing structured output to SEVERITY AGENT · rule-based floor YELLOW(75%)',
+    logClass: '',
+    agentStart: 'severity', agentDone: 'triage',
+    collab: '2 agents active — TRIAGE AGENT handed off to SEVERITY AGENT via Orchestrator.',
+    duration: 16000
+  },
+  {
+    step: 5,
+    label: 'Risk classified: YELLOW — Moderate',
+    log: 'SEVERITY AGENT ✓ → risk=YELLOW · IBM Granite YELLOW(82%) · conservative merge · routing=CONSULT',
+    logClass: 'log-warn',
+    agentStart: null, agentDone: 'severity',
+    collab: '3 agents complete — VOICE + TRIAGE + SEVERITY collaborated to classify YELLOW risk.',
+    duration: 12000
+  },
+  {
+    step: 6,
+    label: 'Orchestrator recording WHY chain…',
+    log: 'ORCHESTRATOR → 5-step WHY chain logged · requires_human_review=true (set by code, not LLM)',
+    logClass: '',
+    agentStart: null, agentDone: null,
+    collab: '3 agents complete — WHY chain provides full audit trail of agent reasoning.',
+    duration: 10000
+  },
+  {
+    step: 7,
+    label: 'Human review flagged — safety constraint',
+    log: 'SAFETY CONSTRAINT ⚑ → requires_human_review=true · non-negotiable · disclaimer attached',
+    logClass: 'log-warn',
+    agentStart: null, agentDone: null,
+    collab: '3 agents complete — Human review is mandatory for YELLOW/ORANGE/RED by hard rule.',
+    duration: 10000
+  },
+  {
+    step: 8,
+    label: 'TELECONSULT AGENT scheduling…',
+    log: 'TELECONSULT AGENT → Dr. Mihir Shah · PHC Bhuj · priority=routine · wait=45 min · tc-a3f9b2',
+    logClass: '',
+    agentStart: 'teleconsult', agentDone: null,
+    collab: '4 agents active — Orchestrator invoked TELECONSULT AGENT after YELLOW routing decision.',
+    duration: 20000
+  },
+  {
+    step: 9,
+    label: 'ASHA AGENT — worker notified',
+    log: 'ASHA AGENT ✓ → Meena Devi worker-0041 · WhatsApp alert sent · action_items=[monitor, report] · escalation=false',
+    logClass: 'log-ok',
+    agentStart: 'asha', agentDone: 'teleconsult',
+    collab: '5 agents active — TELECONSULT + ASHA AGENTS ran in parallel coordination.',
+    duration: 18000
+  },
+  {
+    step: 10,
+    label: 'FOLLOW-UP AGENT — reminder created',
+    log: 'FOLLOW-UP AGENT ✓ → due=+3 days · channel=whatsapp · urgency=routine · bilingual (Gujarati + English)',
+    logClass: 'log-ok',
+    agentStart: 'followup', agentDone: 'asha',
+    collab: '5 agents ✓ — ASHA AGENT complete, FOLLOW-UP AGENT now creating patient reminder.',
+    duration: 22000
+  },
+  {
+    step: 11,
+    label: 'Pipeline complete — command center updated',
+    log: 'PIPELINE COMPLETE ✓ → 6 agents · 12 steps · 6 audit rows · dashboard updated · WHY chain available',
+    logClass: 'log-ok',
+    agentStart: null, agentDone: 'followup',
+    collab: '6 agents ✓ — All agents collaborated successfully. Human review + ASHA notified.',
+    duration: 18000
+  }
+];
+
+/* ── State ─────────────────────────────────────────────────── */
+var demoRunning   = false;
+var demoFinished  = false;
+var demoTimerInt  = null;
+var demoElapsed   = 0;
+var demoTimeouts  = [];
+var currentScene  = -1;
+var sceneTimes    = [];   /* absolute ms timestamps for skip-ahead */
+
+/* ── Helpers ───────────────────────────────────────────────── */
+function gel(id) { return document.getElementById(id); }
+
+function setAgent(agentKey, state) {
+  var row = gel('agent-' + agentKey);
+  if (!row) return;
+  row.classList.remove('agent-running', 'agent-done');
+  if (state === 'running') row.classList.add('agent-running');
+  else if (state === 'done') row.classList.add('agent-done');
+}
+
+function resetAgentRow(agentKey) {
+  var row = gel('agent-' + agentKey);
+  if (row) row.classList.remove('agent-running', 'agent-done');
+}
+
+function setStep(idx, state) {
+  var el = gel('step-' + idx);
+  if (!el) return;
+  el.classList.remove('active', 'done');
+  if (state) el.classList.add(state);
+}
+
+function appendLog(msg, cls) {
+  var logEl = gel('demoLog');
+  var span  = document.createElement('span');
+  span.className = 'log-entry' + (cls ? ' ' + cls : '');
+  span.textContent = msg;
+  logEl.appendChild(span);
+  logEl.appendChild(document.createTextNode('\n'));
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function formatTime(secs) {
+  var m = Math.floor(secs / 60);
+  var s = secs % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+/* ── Main demo engine ──────────────────────────────────────── */
+function demoStart() {
+  if (demoRunning || demoFinished) return;
+  demoRunning = true;
+  currentScene = -1;
+
+  gel('btnStart').disabled = true;
+  gel('btnReset').classList.add('visible');
+  gel('demoPanel').classList.add('active');
+  gel('demoSessionId').textContent = 'session: ' + DEMO_SESSION;
+  gel('demoProgress').style.width = '0%';
+  gel('demoProgressLabel').textContent = 'Starting pipeline…';
+  gel('demoProgressStep').textContent = '';
+
+  /* clear log */
+  gel('demoLog').innerHTML = '';
+
+  /* start clock */
+  demoElapsed = 0;
+  demoTimerInt = setInterval(function() {
+    demoElapsed++;
+    gel('demoTimer').textContent = formatTime(demoElapsed);
+  }, 1000);
+
+  /* build absolute time table and schedule */
+  sceneTimes = [];
+  var cursor = 0;
+  DEMO_SCRIPT.forEach(function(scene, idx) {
+    sceneTimes.push(cursor);
+    (function(sc, i, t) {
+      demoTimeouts.push(setTimeout(function() { playScene(sc, i); }, t));
+    })(scene, idx, cursor);
+    cursor += scene.duration;
+  });
+  demoTimeouts.push(setTimeout(demoComplete, cursor));
+}
+
+function playScene(scene, idx) {
+  currentScene = idx;
+
+  /* mark previous step done */
+  if (idx > 0) setStep(idx - 1, 'done');
+
+  /* activate current step */
+  setStep(scene.step, 'active');
+
+  /* scroll step into view */
+  var el = gel('step-' + scene.step);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  /* progress bar + label */
+  var pct = Math.round(((idx + 1) / DEMO_SCRIPT.length) * 100);
+  gel('demoProgress').style.width = pct + '%';
+  gel('demoProgressLabel').textContent = scene.label;
+  gel('demoProgressStep').textContent = 'Step ' + (idx + 1) + ' / ' + DEMO_SCRIPT.length;
+
+  /* agent state changes */
+  if (scene.agentDone)  setAgent(scene.agentDone,  'done');
+  if (scene.agentStart) setAgent(scene.agentStart, 'running');
+
+  /* collaboration callout */
+  if (scene.collab) {
+    gel('demoCollabBox').classList.add('visible');
+    gel('demoCollabLine').textContent = scene.collab;
+  }
+
+  /* append to log history */
+  appendLog(scene.log, scene.logClass);
+}
+
+function demoComplete() {
+  clearInterval(demoTimerInt);
+  demoRunning  = false;
+  demoFinished = true;
+
+  /* mark all steps done */
+  for (var i = 0; i <= 11; i++) setStep(i, 'done');
+
+  /* all agents done */
+  ['voice','triage','severity','teleconsult','asha','followup'].forEach(function(k) {
+    setAgent(k, 'done');
+  });
+
+  gel('demoProgress').style.width = '100%';
+  gel('demoProgressLabel').textContent = 'Pipeline complete ✓';
+  gel('demoProgressStep').textContent = '12 / 12';
+
+  /* final collaboration callout */
+  gel('demoCollabBox').classList.add('visible');
+  gel('demoCollabLine').textContent = '6 agents ✓  VOICE · TRIAGE · SEVERITY · TELECONSULT · ASHA · FOLLOW-UP all collaborated.';
+
+  appendLog('ALL DONE ✓ — 6 agents · 12 steps · human review flagged · ASHA notified · follow-up scheduled', 'log-ok');
+
+  /* completion card */
+  gel('demoComplete').classList.add('visible');
+  gel('statTime').textContent = formatTime(demoElapsed);
+
+  gel('btnStart').textContent = '✓ Done';
+
+  /* scroll completion card into view */
+  gel('demoComplete').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function demoReset() {
+  demoTimeouts.forEach(function(t) { clearTimeout(t); });
+  demoTimeouts  = [];
+  sceneTimes    = [];
+  clearInterval(demoTimerInt);
+  demoTimerInt  = null;
+  demoRunning   = false;
+  demoFinished  = false;
+  demoElapsed   = 0;
+  currentScene  = -1;
+  DEMO_SESSION  = 'su-8k2m-' + Math.random().toString(36).slice(2,6);
+
+  gel('demoPanel').classList.remove('active');
+  gel('demoComplete').classList.remove('visible');
+  gel('demoCollabBox').classList.remove('visible');
+  gel('btnStart').disabled = false;
+  gel('btnStart').textContent = '▶ Start Demo';
+  gel('btnReset').classList.remove('visible');
+  gel('demoTimer').textContent = '0:00';
+  gel('demoProgress').style.width = '0%';
+  gel('demoProgressLabel').textContent = 'Waiting to start…';
+  gel('demoProgressStep').textContent = '';
+  gel('demoLog').innerHTML = '<span class="log-entry" style="color:#334155;"> Demo ready — Press ▶ Start Demo to begin the 3-minute walkthrough.</span>';
+  gel('demoSessionId').textContent = 'session: —';
+
+  for (var i = 0; i < 12; i++) setStep(i, null);
+
+  ['voice','triage','severity','teleconsult','asha','followup'].forEach(function(k) {
+    resetAgentRow(k);
+  });
+}
+
+/* ── Keyboard shortcuts ────────────────────────────────────── */
+document.addEventListener('keydown', function(e) {
+  /* Space or ArrowRight: advance to next scene immediately */
+  if ((e.code === 'Space' || e.code === 'ArrowRight') && !e.target.matches('button,input')) {
+    e.preventDefault();
+    if (!demoRunning && !demoFinished) { demoStart(); return; }
+    if (demoRunning) {
+      var next = currentScene + 1;
+      if (next >= DEMO_SCRIPT.length) {
+        /* cancel all pending and fire completion */
+        demoTimeouts.forEach(function(t) { clearTimeout(t); });
+        demoTimeouts = [];
+        demoComplete();
+      } else {
+        /* cancel the timeout for the next scene and fire it now */
+        /* re-schedule remaining scenes with 0 offset from now */
+        demoTimeouts.forEach(function(t) { clearTimeout(t); });
+        demoTimeouts = [];
+        /* remaining = scenes after the one we're firing now */
+        var remaining = DEMO_SCRIPT.slice(next + 1);
+        var cursor2 = 0;
+        remaining.forEach(function(scene, i) {
+          cursor2 += DEMO_SCRIPT[next + i].duration;   /* gap = previous scene's own duration */
+          (function(sc, absIdx, t) {
+            demoTimeouts.push(setTimeout(function() { playScene(sc, absIdx); }, t));
+          })(scene, next + 1 + i, cursor2);
+        });
+        /* completion fires after all remaining scenes */
+        var totalRemaining = cursor2 + (remaining.length > 0 ? remaining[remaining.length-1].duration : DEMO_SCRIPT[next].duration);
+        demoTimeouts.push(setTimeout(demoComplete, totalRemaining));
+        /* fire the target scene immediately */
+        playScene(DEMO_SCRIPT[next], next);
+      }
+    }
+  }
+  /* Escape: reset */
+  if (e.code === 'Escape') { demoReset(); }
+});
+</script>
+
+</body>
+</html>

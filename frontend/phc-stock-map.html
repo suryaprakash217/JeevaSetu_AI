@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Gujarat PHC — Medicine Availability Map</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"Segoe UI",system-ui,sans-serif;font-size:13px;line-height:1.5;background:#f0f4f8;color:#1f2328}
+h1{font-size:18px;font-weight:700}
+h2{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#57606a;margin-bottom:10px}
+
+.shell{display:grid;grid-template-columns:1fr 320px;gap:0;height:100vh;overflow:hidden}
+.map-col{display:flex;flex-direction:column;overflow:hidden}
+.side{background:#fff;border-left:1px solid #e5e7eb;overflow-y:auto;padding:0}
+.topbar{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+.topbar h1{flex:1}
+.badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px}
+.badge-red{background:#fee2e2;color:#991b1b}
+
+#map-wrap{flex:1;position:relative;overflow:hidden;background:#e8f0fe}
+svg#map{width:100%;height:100%}
+
+.tabs{display:flex;border-bottom:1px solid #e5e7eb;background:#fff;flex-shrink:0}
+.tab{flex:1;padding:10px 4px;font-size:11px;font-weight:600;text-align:center;cursor:pointer;color:#57606a;border-bottom:2px solid transparent;transition:all .15s}
+.tab.active{color:#1f2328;border-bottom-color:#3b82d4}
+
+.panel{display:none;padding:12px}
+.panel.active{display:block}
+
+.phc-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;cursor:pointer;transition:background .1s}
+.phc-row:hover{background:#f3f4f6}
+.phc-row.selected{background:#eff6ff}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.phc-info{flex:1;min-width:0}
+.phc-name{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phc-sub{font-size:11px;color:#57606a}
+.alert-count{font-size:11px;font-weight:700;color:#dc2626;flex-shrink:0}
+
+.med-table{width:100%;border-collapse:collapse;font-size:12px}
+.med-table th{text-align:left;padding:5px 8px;background:#f3f4f6;color:#57606a;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #e5e7eb}
+.med-table td{padding:6px 8px;border-bottom:1px solid #f3f4f6}
+.st-adequate{color:#16a34a;font-weight:600}
+.st-low{color:#ca8a04;font-weight:600}
+.st-critical{color:#ea580c;font-weight:600}
+.st-out{color:#dc2626;font-weight:600}
+
+.detail-header{padding:14px 12px;border-bottom:1px solid #e5e7eb}
+.detail-name{font-size:15px;font-weight:700}
+.detail-sub{font-size:12px;color:#57606a}
+.stat-mini-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px;border-bottom:1px solid #f3f4f6}
+.stat-mini{background:#f7f8fa;border-radius:6px;padding:8px 10px;text-align:center}
+.stat-mini .v{font-size:18px;font-weight:700}
+.stat-mini .l{font-size:10px;color:#57606a;text-transform:uppercase;letter-spacing:.04em}
+.v-green{color:#16a34a}.v-yellow{color:#ca8a04}.v-orange{color:#ea580c}.v-red{color:#dc2626}
+
+.query-row{padding:8px 12px;border-bottom:1px solid #f3f4f6}
+.q-label{font-size:11px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.q-value{font-size:12.5px;color:#1f2328}
+.q-phc{display:inline-block;background:#eff6ff;color:#1e40af;border-radius:4px;padding:1px 6px;font-size:11.5px;margin:1px 2px 1px 0;font-weight:600}
+.q-phc-red{background:#fee2e2;color:#991b1b}
+.q-phc-orange{background:#ffedd5;color:#9a3412}
+
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:8px 16px;background:#fff;border-top:1px solid #e5e7eb;flex-shrink:0;font-size:11px}
+.leg-item{display:flex;align-items:center;gap:5px}
+.leg-dot{width:10px;height:10px;border-radius:50%}
+
+#tooltip{position:absolute;background:#1f2328;color:#fff;font-size:11.5px;padding:6px 10px;border-radius:6px;pointer-events:none;display:none;z-index:10;max-width:200px;line-height:1.5}
+
+.side::-webkit-scrollbar{width:4px}
+.side::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:2px}
+
+.heatmap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:3px;padding:8px}
+.hm-cell{padding:4px 3px;border-radius:4px;text-align:center;cursor:default}
+.hm-cell .hm-m{font-size:9px;font-weight:600;color:#1f2328;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-cell .hm-d{font-size:10px;font-weight:700}
+.hm-adequate{background:#dcfce7}.hm-low{background:#fef9c3}.hm-critical{background:#ffedd5}.hm-out{background:#fee2e2}
+</style>
+</head>
+<body>
+<div class="shell">
+<div class="map-col">
+  <div class="topbar">
+    <h1>Gujarat PHC Medicine Availability</h1>
+    <span class="badge badge-red" id="crit-badge">● PHCs critical</span>
+    <span style="font-size:11px;color:#57606a">Live data</span>
+  </div>
+  <div id="map-wrap">
+    <svg id="map" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet">
+      <ellipse cx="300" cy="260" rx="260" ry="220" fill="#dbeafe" opacity="0.35"/>
+      <text x="300" y="30" text-anchor="middle" font-size="13" fill="#93c5fd" font-family="sans-serif" font-weight="600">Gujarat — South &amp; Tribal Belt</text>
+      <g id="phc-nodes"></g>
+      <text x="80"  y="400" font-size="10" fill="#94a3b8" font-family="sans-serif">Navsari</text>
+      <text x="220" y="450" font-size="10" fill="#94a3b8" font-family="sans-serif">Surat</text>
+      <text x="300" y="100" font-size="10" fill="#94a3b8" font-family="sans-serif">Dahod</text>
+      <text x="440" y="200" font-size="10" fill="#94a3b8" font-family="sans-serif">Bharuch</text>
+      <text x="350" y="340" font-size="10" fill="#94a3b8" font-family="sans-serif">Narmada</text>
+      <text x="150" y="330" font-size="10" fill="#94a3b8" font-family="sans-serif">Tapi</text>
+    </svg>
+    <div id="tooltip"></div>
+  </div>
+  <div class="legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#16a34a"></div>Adequate</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#ca8a04"></div>Low stock</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#ea580c"></div>Critical</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#dc2626"></div>Multiple out-of-stock</div>
+    <div class="leg-item" style="margin-left:auto;color:#57606a">Click a PHC dot to inspect</div>
+  </div>
+</div>
+
+<div class="side">
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('phclist')">PHCs</div>
+    <div class="tab" onclick="showTab('queries')">Queries</div>
+    <div class="tab" onclick="showTab('heatmap')">Heatmap</div>
+  </div>
+  <div class="panel active" id="panel-phclist">
+    <div id="phc-detail" style="display:none"></div>
+    <div id="phc-list-items"></div>
+  </div>
+  <div class="panel" id="panel-queries">
+    <div style="padding:12px;border-bottom:1px solid #e5e7eb"><h2>Stock Intelligence Queries</h2></div>
+    <div class="query-row"><div class="q-label">&#x1F534; Which PHCs may run out of ORS within 7 days?</div><div class="q-value" id="q-runout"></div></div>
+    <div class="query-row"><div class="q-label">&#x26A0; Critically low medicines</div><div class="q-value" id="q-critical"></div></div>
+    <div class="query-row"><div class="q-label">&#x1F4C5; Expiring within 30 days</div><div class="q-value" id="q-expiry"></div></div>
+    <div class="query-row"><div class="q-label">&#x1F504; Transfer recommendations</div><div class="q-value" id="q-transfer"></div></div>
+    <div style="padding:12px;border-top:1px solid #e5e7eb;margin-top:8px"><h2>Summary Statistics</h2><div id="summary-stats"></div></div>
+  </div>
+  <div class="panel" id="panel-heatmap">
+    <div style="padding:10px 12px;border-bottom:1px solid #e5e7eb">
+      <h2>Medicine × PHC Availability Heatmap</h2>
+      <div style="font-size:11px;color:#57606a">Each cell = days remaining (colour = status)</div>
+    </div>
+    <div id="heatmap-content"></div>
+  </div>
+</div>
+</div>
+
+<script>
+const PHCS=[
+  {id:"phc-vagad",name:"PHC Vagad",district:"Tapi",lat:21.24,lng:73.27},
+  {id:"phc-rajpipla",name:"PHC Rajpipla",district:"Narmada",lat:21.87,lng:73.50},
+  {id:"phc-limkheda",name:"PHC Limkheda",district:"Dahod",lat:22.83,lng:74.01},
+  {id:"phc-nizar",name:"PHC Nizar",district:"Narmada",lat:21.91,lng:73.61},
+  {id:"phc-songadh",name:"PHC Songadh",district:"Tapi",lat:21.17,lng:73.59},
+  {id:"phc-vyara",name:"PHC Vyara",district:"Tapi",lat:21.11,lng:73.39},
+  {id:"phc-mandvi",name:"PHC Mandvi",district:"Surat",lat:21.27,lng:73.27},
+  {id:"phc-dediapada",name:"PHC Dediapada",district:"Narmada",lat:21.69,lng:73.58},
+  {id:"phc-zankhvav",name:"PHC Zankhvav",district:"Bharuch",lat:21.71,lng:73.26},
+  {id:"phc-netrang",name:"PHC Netrang",district:"Bharuch",lat:21.61,lng:73.44},
+  {id:"phc-garudeshwar",name:"PHC Garudeshwar",district:"Narmada",lat:21.88,lng:73.65},
+  {id:"phc-vansda",name:"PHC Vansda",district:"Navsari",lat:20.77,lng:73.49},
+];
+const INV=[
+  ["phc-vagad","ORS Sachets",18,"sachets",150,6.0,180,"critical"],
+  ["phc-vagad","Paracetamol 500mg",420,"tablets",100,14.0,365,"adequate"],
+  ["phc-vagad","Iron Folic Acid",9,"tablets",200,12.0,25,"critical"],
+  ["phc-vagad","Artesunate (Malaria)",6,"vials",40,2.0,60,"critical"],
+  ["phc-vagad","Metformin 500mg",0,"tablets",60,4.0,null,"out_of_stock"],
+  ["phc-vagad","Amoxicillin 250mg",110,"tablets",80,8.0,90,"adequate"],
+  ["phc-vagad","Aspirin 75mg",0,"tablets",50,3.0,null,"out_of_stock"],
+  ["phc-vagad","Insulin (Regular)",4,"vials",20,1.5,20,"critical"],
+  ["phc-rajpipla","ORS Sachets",5,"sachets",150,7.0,120,"critical"],
+  ["phc-rajpipla","Paracetamol 500mg",85,"tablets",100,12.0,200,"low"],
+  ["phc-rajpipla","Iron Folic Acid",280,"tablets",200,10.0,270,"adequate"],
+  ["phc-rajpipla","Artesunate (Malaria)",62,"vials",40,2.5,300,"adequate"],
+  ["phc-rajpipla","Metformin 500mg",150,"tablets",60,5.0,180,"adequate"],
+  ["phc-rajpipla","Amoxicillin 250mg",40,"tablets",80,6.0,45,"low"],
+  ["phc-rajpipla","Amlodipine 5mg",22,"tablets",50,3.0,15,"critical"],
+  ["phc-limkheda","ORS Sachets",200,"sachets",150,9.0,400,"adequate"],
+  ["phc-limkheda","Paracetamol 500mg",55,"tablets",100,8.0,150,"low"],
+  ["phc-limkheda","Iron Folic Acid",18,"tablets",200,11.0,50,"critical"],
+  ["phc-limkheda","Metformin 500mg",0,"tablets",60,3.0,null,"out_of_stock"],
+  ["phc-limkheda","Rapid Malaria Test Kits",3,"kits",25,1.5,30,"critical"],
+  ["phc-nizar","ORS Sachets",95,"sachets",150,8.0,300,"low"],
+  ["phc-nizar","Paracetamol 500mg",310,"tablets",100,10.0,400,"adequate"],
+  ["phc-nizar","Insulin (Regular)",0,"vials",20,1.0,null,"out_of_stock"],
+  ["phc-nizar","Anti-TB (DOTS)",28,"kits",30,1.0,200,"low"],
+  ["phc-songadh","ORS Sachets",12,"sachets",150,5.0,90,"critical"],
+  ["phc-songadh","Paracetamol 500mg",180,"tablets",100,9.0,300,"adequate"],
+  ["phc-songadh","Artesunate (Malaria)",55,"vials",40,3.0,180,"adequate"],
+  ["phc-songadh","Iron Folic Acid",350,"tablets",200,14.0,330,"adequate"],
+  ["phc-vyara","ORS Sachets",0,"sachets",150,10.0,null,"out_of_stock"],
+  ["phc-vyara","Paracetamol 500mg",240,"tablets",100,11.0,280,"adequate"],
+  ["phc-vyara","Metformin 500mg",35,"tablets",60,4.5,60,"low"],
+  ["phc-vyara","Chloroquine 250mg",0,"tablets",50,2.0,null,"out_of_stock"],
+  ["phc-mandvi","ORS Sachets",75,"sachets",150,12.0,22,"low"],
+  ["phc-mandvi","Iron Folic Acid",420,"tablets",200,15.0,410,"adequate"],
+  ["phc-mandvi","Amoxicillin 250mg",5,"tablets",80,7.0,5,"critical"],
+  ["phc-mandvi","Amlodipine 5mg",160,"tablets",50,5.0,365,"adequate"],
+  ["phc-dediapada","ORS Sachets",44,"sachets",150,6.5,200,"critical"],
+  ["phc-dediapada","Artesunate (Malaria)",3,"vials",40,2.0,40,"critical"],
+  ["phc-dediapada","Paracetamol 500mg",500,"tablets",100,10.0,500,"adequate"],
+  ["phc-dediapada","Iron Folic Acid",0,"tablets",200,9.0,null,"out_of_stock"],
+  ["phc-zankhvav","ORS Sachets",250,"sachets",150,7.0,350,"adequate"],
+  ["phc-zankhvav","Metformin 500mg",110,"tablets",60,5.0,200,"adequate"],
+  ["phc-zankhvav","Insulin (Regular)",35,"vials",20,1.8,90,"adequate"],
+  ["phc-zankhvav","Iron Folic Acid",14,"tablets",200,10.0,28,"critical"],
+  ["phc-netrang","ORS Sachets",88,"sachets",150,8.5,180,"low"],
+  ["phc-netrang","Paracetamol 500mg",400,"tablets",100,13.0,420,"adequate"],
+  ["phc-netrang","Rapid Malaria Test Kits",18,"kits",25,2.0,45,"low"],
+  ["phc-garudeshwar","ORS Sachets",130,"sachets",150,9.0,300,"low"],
+  ["phc-garudeshwar","Artesunate (Malaria)",88,"vials",40,3.5,250,"adequate"],
+  ["phc-garudeshwar","Metformin 500mg",0,"tablets",60,4.0,null,"out_of_stock"],
+  ["phc-garudeshwar","Anti-TB (DOTS)",55,"kits",30,1.5,400,"adequate"],
+  ["phc-vansda","ORS Sachets",320,"sachets",150,11.0,380,"adequate"],
+  ["phc-vansda","Iron Folic Acid",310,"tablets",200,13.0,360,"adequate"],
+  ["phc-vansda","Insulin (Regular)",8,"vials",20,1.2,12,"critical"],
+  ["phc-vansda","Amoxicillin 250mg",195,"tablets",80,9.0,300,"adequate"],
+];
+
+const phcMap={};
+PHCS.forEach(p=>{phcMap[p.id]={...p,medicines:[],adequate:0,low:0,critical:0,out_of_stock:0,alerts:0};});
+INV.forEach(([pid,med,qty,unit,thr,dc,exp_d,status])=>{
+  const p=phcMap[pid];if(!p)return;
+  const days=dc>0&&qty>0?Math.floor(qty/dc):(qty===0?0:null);
+  p.medicines.push({med,qty,unit,thr,dc,exp_d,status,days});
+  p[status.replace("-","_")]++;
+  if(status==="critical"||status==="out_of_stock")p.alerts++;
+});
+function overallStatus(p){
+  const t=p.medicines.length;if(!t)return"green";
+  const out_pct=p.out_of_stock/t,crit_pct=(p.critical+p.out_of_stock)/t,low_pct=(p.low+p.critical+p.out_of_stock)/t;
+  if(out_pct>0.2||crit_pct>0.3)return"red";
+  if(crit_pct>0.15||low_pct>0.4)return"orange";
+  if(low_pct>0.2)return"yellow";
+  return"green";
+}
+Object.values(phcMap).forEach(p=>{p.status=overallStatus(p);});
+
+const LAT_MIN=20.6,LAT_MAX=23.1,LNG_MIN=72.9,LNG_MAX=74.3;
+function project(lat,lng){
+  return{x:((lng-LNG_MIN)/(LNG_MAX-LNG_MIN))*540+30,y:((LAT_MAX-lat)/(LAT_MAX-LAT_MIN))*460+30};
+}
+const SC={green:"#16a34a",yellow:"#ca8a04",orange:"#ea580c",red:"#dc2626"};
+const SB={green:"#dcfce7",yellow:"#fef9c3",orange:"#ffedd5",red:"#fee2e2"};
+const STCLS={adequate:"st-adequate",low:"st-low",critical:"st-critical",out_of_stock:"st-out"};
+const STLBL={adequate:"Adequate",low:"Low",critical:"Critical",out_of_stock:"Out of Stock"};
+
+const nodesG=document.getElementById("phc-nodes");
+const tooltip=document.getElementById("tooltip");
+
+Object.values(phcMap).forEach(p=>{
+  const {x,y}=project(p.lat,p.lng);
+  const r=8+Math.min(p.medicines.length*1.2,10);
+  const col=SC[p.status];
+  const ns="http://www.w3.org/2000/svg";
+  const g=document.createElementNS(ns,"g");
+  g.setAttribute("transform",`translate(${x},${y})`);
+  g.style.cursor="pointer";
+  if(p.status==="red"||p.status==="orange"){
+    const ring=document.createElementNS(ns,"circle");
+    ring.setAttribute("r",r+5);ring.setAttribute("fill","none");ring.setAttribute("stroke",col);
+    ring.setAttribute("stroke-width","1.5");ring.setAttribute("opacity","0.4");g.appendChild(ring);
+  }
+  const c=document.createElementNS(ns,"circle");
+  c.setAttribute("r",r);c.setAttribute("fill",col);c.setAttribute("stroke","#fff");c.setAttribute("stroke-width","2");g.appendChild(c);
+  if(p.alerts>0){
+    const bt=document.createElementNS(ns,"circle");
+    bt.setAttribute("cx",r-2);bt.setAttribute("cy",-(r-2));bt.setAttribute("r","6");bt.setAttribute("fill","#dc2626");g.appendChild(bt);
+    const nt=document.createElementNS(ns,"text");
+    nt.setAttribute("x",r-2);nt.setAttribute("y",-(r-2)+4);nt.setAttribute("text-anchor","middle");
+    nt.setAttribute("fill","#fff");nt.setAttribute("font-size","7");nt.setAttribute("font-weight","700");
+    nt.setAttribute("font-family","sans-serif");nt.textContent=p.alerts>9?"9+":p.alerts;g.appendChild(nt);
+  }
+  const lbl=document.createElementNS(ns,"text");
+  lbl.setAttribute("y",r+11);lbl.setAttribute("text-anchor","middle");lbl.setAttribute("font-size","9");
+  lbl.setAttribute("fill","#374151");lbl.setAttribute("font-family","-apple-system,sans-serif");
+  lbl.setAttribute("font-weight","600");lbl.textContent=p.name.replace("PHC ","");g.appendChild(lbl);
+  g.addEventListener("mouseenter",e=>{
+    tooltip.style.display="block";
+    tooltip.innerHTML=`<b>${p.name}</b><br>${p.district}<br>Alerts:${p.alerts} | Adequate:${p.adequate} Low:${p.low} Crit:${p.critical} Out:${p.out_of_stock}`;
+  });
+  g.addEventListener("mousemove",e=>{
+    const wr=document.getElementById("map-wrap").getBoundingClientRect();
+    tooltip.style.left=(e.clientX-wr.left+12)+"px";tooltip.style.top=(e.clientY-wr.top-10)+"px";
+  });
+  g.addEventListener("mouseleave",()=>{tooltip.style.display="none";});
+  g.addEventListener("click",()=>selectPHC(p.id));
+  nodesG.appendChild(g);
+});
+
+const phcListEl=document.getElementById("phc-list-items");
+Object.values(phcMap).sort((a,b)=>{const o={red:0,orange:1,yellow:2,green:3};return(o[a.status]||3)-(o[b.status]||3);}).forEach(p=>{
+  const row=document.createElement("div");
+  row.className="phc-row";row.id="row-"+p.id;
+  row.innerHTML=`<div class="dot" style="background:${SC[p.status]}"></div><div class="phc-info"><div class="phc-name">${p.name}</div><div class="phc-sub">${p.district} · ${p.medicines.length} medicines</div></div>${p.alerts>0?`<div class="alert-count">${p.alerts}&#x26A0;</div>`:""}`;
+  row.addEventListener("click",()=>selectPHC(p.id));
+  phcListEl.appendChild(row);
+});
+
+function selectPHC(id){
+  document.querySelectorAll(".phc-row").forEach(r=>r.classList.remove("selected"));
+  const row=document.getElementById("row-"+id);if(row)row.classList.add("selected");
+  const p=phcMap[id];
+  const det=document.getElementById("phc-detail");det.style.display="block";
+  let meds=p.medicines.map(m=>{
+    const cls=STCLS[m.status]||"";
+    const dStr=m.days!==null&&m.days!==undefined?m.days+"d":"—";
+    const eStr=m.exp_d!==null?m.exp_d+"d":"—";
+    return`<tr><td>${m.med}</td><td>${m.qty} ${m.unit}</td><td class="${cls}">${STLBL[m.status]||m.status}</td><td>${dStr}</td><td>${eStr}</td></tr>`;
+  }).join("");
+  det.innerHTML=`<div class="detail-header" style="background:${SB[p.status]}"><div class="detail-name">${p.name}</div><div class="detail-sub">${p.district} · <b style="color:${SC[p.status]}">${p.status.toUpperCase()}</b></div></div><div class="stat-mini-row"><div class="stat-mini"><div class="v v-green">${p.adequate}</div><div class="l">Adequate</div></div><div class="stat-mini"><div class="v v-yellow">${p.low}</div><div class="l">Low</div></div><div class="stat-mini"><div class="v v-orange">${p.critical}</div><div class="l">Critical</div></div><div class="stat-mini"><div class="v v-red">${p.out_of_stock}</div><div class="l">Out of Stock</div></div></div><div style="padding:8px 12px;font-size:11px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.05em">Medicine Detail</div><div style="padding:0 8px 8px"><table class="med-table"><thead><tr><th>Medicine</th><th>Stock</th><th>Status</th><th>Days</th><th>Expiry</th></tr></thead><tbody>${meds}</tbody></table></div><div style="padding:8px 12px"><button onclick="document.getElementById('phc-detail').style.display='none'" style="font-size:11px;color:#57606a;background:none;border:1px solid #e5e7eb;border-radius:4px;padding:4px 10px;cursor:pointer">&#8592; Back</button></div>`;
+}
+
+// Queries
+(function(){
+  const at_risk=INV.filter(([pid,med,qty,unit,thr,dc])=>med.toLowerCase().includes("ors")&&(dc>0&&qty>0?Math.floor(qty/dc):qty===0?0:999)<=7).sort((a,b)=>(a[5]>0&&a[2]>0?Math.floor(a[2]/a[5]):a[2]===0?0:999)-(b[5]>0&&b[2]>0?Math.floor(b[2]/b[5]):b[2]===0?0:999));
+  document.getElementById("q-runout").innerHTML=at_risk.map(([pid,m,q,u,t,dc])=>{const d=dc>0&&q>0?Math.floor(q/dc):(q===0?0:null);return`<span class="q-phc ${d===0?"q-phc-red":"q-phc-orange"}">${phcMap[pid]?.name||pid}: ${d===0?"OUT":d+"d"}</span>`;}).join(" ")||`<span style="color:#16a34a">No PHCs at risk</span>`;
+})();
+(function(){
+  const items=INV.filter(r=>r[7]==="critical"||r[7]==="out_of_stock");
+  const out_c=items.filter(r=>r[7]==="out_of_stock").length,crit_c=items.filter(r=>r[7]==="critical").length;
+  document.getElementById("q-critical").innerHTML=`<b style="color:#dc2626">${items.length} records</b> — ${out_c} out of stock, ${crit_c} critical across ${[...new Set(items.map(r=>r[0]))].length} PHCs`;
+})();
+(function(){
+  const items=INV.filter(([,,,,,,exp_d])=>exp_d!==null&&exp_d<=30);
+  document.getElementById("q-expiry").innerHTML=items.map(([pid,med,,,,,exp_d])=>`<span class="q-phc ${exp_d<=0?"q-phc-red":"q-phc-orange"}">${med.split(" ")[0]} @ ${phcMap[pid]?.name?.replace("PHC ","")}: ${exp_d<=0?"EXP":exp_d+"d"}</span>`).join(" ")||`<span style="color:#16a34a">None expiring within 30 days</span>`;
+})();
+(function(){
+  const byMed={};INV.forEach(r=>{if(!byMed[r[1]])byMed[r[1]]=[];byMed[r[1]].push(r);});
+  const recs=[];
+  Object.entries(byMed).forEach(([med,rows])=>{
+    const surplus=rows.filter(r=>r[7]==="adequate"&&r[2]>r[4]*2);
+    const deficit=rows.filter(r=>r[7]==="critical"||r[7]==="out_of_stock");
+    deficit.forEach(def=>{if(!surplus.length)return;const donor=surplus.sort((a,b)=>b[2]-a[2])[0];recs.push(`${phcMap[donor[0]]?.name?.replace("PHC ","")} &#x2192; ${phcMap[def[0]]?.name?.replace("PHC ","")}: ${med.split(" ")[0]}`);});
+  });
+  document.getElementById("q-transfer").innerHTML=recs.slice(0,4).map(r=>`<div style="font-size:12px;padding:1px 0">${r}</div>`).join("")+(recs.length>4?`<div style="font-size:11px;color:#57606a">+${recs.length-4} more</div>`:"");
+})();
+(function(){
+  const phcs=Object.values(phcMap),bs={green:0,yellow:0,orange:0,red:0};
+  phcs.forEach(p=>bs[p.status]++);
+  const tot_alerts=phcs.reduce((s,p)=>s+p.alerts,0);
+  document.getElementById("crit-badge").textContent=`\u25CF ${bs.red+bs.orange} PHCs critical`;
+  document.getElementById("summary-stats").innerHTML=`<table style="width:100%;font-size:12px;border-collapse:collapse"><tr><td style="padding:4px 0;color:#57606a">PHCs monitored</td><td style="text-align:right;font-weight:700">${phcs.length}</td></tr><tr><td style="padding:4px 0;color:#16a34a">&#9679; Adequate</td><td style="text-align:right;font-weight:700">${bs.green}</td></tr><tr><td style="padding:4px 0;color:#ca8a04">&#9679; Low stock</td><td style="text-align:right;font-weight:700">${bs.yellow}</td></tr><tr><td style="padding:4px 0;color:#ea580c">&#9679; Critical</td><td style="text-align:right;font-weight:700">${bs.orange}</td></tr><tr><td style="padding:4px 0;color:#dc2626">&#9679; Multiple out-of-stock</td><td style="text-align:right;font-weight:700">${bs.red}</td></tr><tr style="border-top:1px solid #e5e7eb"><td style="padding:6px 0 4px;font-weight:700">Active alerts</td><td style="text-align:right;font-weight:700;color:#dc2626">${tot_alerts}</td></tr></table>`;
+})();
+
+// Heatmap
+(function(){
+  const medicines=[...new Set(INV.map(r=>r[1]))].sort();
+  let html="";
+  medicines.forEach(med=>{
+    html+=`<div style="padding:8px 12px 2px;font-size:11px;font-weight:700;color:#374151;border-top:1px solid #f3f4f6">${med}</div><div class="heatmap-grid">`;
+    PHCS.forEach(p=>{
+      const row=INV.find(r=>r[0]===p.id&&r[1]===med);
+      if(!row){html+=`<div class="hm-cell" style="background:#f9fafb"><div class="hm-m" style="color:#d1d5db">${p.name.replace("PHC ","")}</div><div class="hm-d" style="color:#d1d5db">—</div></div>`;return;}
+      const[,m,qty,,thr,dc,exp_d,status]=row;
+      const days=dc>0&&qty>0?Math.floor(qty/dc):(qty===0?0:null);
+      const cc=status==="adequate"?"hm-adequate":status==="low"?"hm-low":status==="critical"?"hm-critical":"hm-out";
+      html+=`<div class="hm-cell ${cc}" title="${p.name}: ${qty} ${row[3]}, ${days===null?"∞":(days===0?"OUT":days+"d")}"><div class="hm-m">${p.name.replace("PHC ","")}</div><div class="hm-d">${days===null?"∞":(days===0?"OUT":days+"d")}</div></div>`;
+    });
+    html+="</div>";
+  });
+  document.getElementById("heatmap-content").innerHTML=html;
+})();
+
+function showTab(name){
+  document.querySelectorAll(".tab").forEach((t,i)=>{t.classList.toggle("active",["phclist","queries","heatmap"][i]===name);});
+  document.querySelectorAll(".panel").forEach(p=>{p.classList.toggle("active",p.id==="panel-"+name);});
+}
+</script>
+</body>
+</html>

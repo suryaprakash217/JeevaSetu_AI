@@ -1,0 +1,389 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  PATIENT
+  ASHA_WORKER
+  DOCTOR
+  ADMIN
+}
+
+enum SeverityLevel {
+  GREEN
+  YELLOW
+  RED
+}
+
+enum FollowupStatus {
+  PENDING
+  SENT
+  ACKNOWLEDGED
+  FAILED
+}
+
+enum ConsultationStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PriorityLevel {
+  ROUTINE    // GREEN triage — normal queue
+  URGENT     // YELLOW triage — same-day
+  EMERGENCY  // RED triage — immediate
+}
+
+enum SlotStatus {
+  AVAILABLE
+  BOOKED
+  BLOCKED
+}
+
+enum InventoryStatus {
+  ADEQUATE
+  LOW
+  CRITICAL
+  OUT_OF_STOCK
+}
+
+enum StockTransactionType {
+  RECEIPT       // stock received from district store
+  CONSUMPTION   // daily/weekly consumption recorded
+  ADJUSTMENT    // manual correction
+  TRANSFER_OUT  // sent to another PHC
+  TRANSFER_IN   // received from another PHC
+  EXPIRY_WRITE_OFF
+}
+
+// ─── Core Models ──────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  role          Role      @default(PATIENT)
+  phone         String?
+  languagePref  String    @default("gu") // gu | hi | en
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  ashaProfile   ASHAWorker?
+  doctorProfile DoctorProfile?
+  accounts      Account[]
+  sessions      Session[]
+  patients      Patient[]       @relation("ASHAPatients")
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ─── Patient ──────────────────────────────────────────────────────────────────
+
+model Patient {
+  id                String   @id @default(cuid())
+  name              String
+  nameGu            String?  // Gujarati script name
+  dob               DateTime?
+  gender            String?  // male | female | other
+  phone             String?
+  village           String
+  district          String?
+  state             String   @default("Gujarat")
+  ashaWorkerId      String?
+  languagePref      String   @default("gu")
+  chronicConditions String[] // e.g. ["diabetes", "hypertension"]
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  ashaWorker      ASHAWorker?      @relation(fields: [ashaWorkerId], references: [id])
+  ashaWorkerUser  User?            @relation("ASHAPatients", fields: [ashaWorkerId], references: [id])
+  triageSessions  TriageSession[]
+  consultations   Consultation[]
+  followupReminders FollowupReminder[]
+
+  @@map("patients")
+}
+
+// ─── ASHA / PHC Worker ────────────────────────────────────────────────────────
+
+model ASHAWorker {
+  id           String  @id @default(cuid())
+  userId       String  @unique
+  phcId        String?
+  village      String
+  district     String?
+  phone        String
+  isVerified   Boolean @default(false)
+  createdAt    DateTime @default(now())
+
+  user     User         @relation(fields: [userId], references: [id])
+  phc      PHC?         @relation(fields: [phcId], references: [id])
+  patients Patient[]
+
+  @@map("asha_workers")
+}
+
+model DoctorProfile {
+  id             String  @id @default(cuid())
+  userId         String  @unique
+  specialization String?
+  phcId          String?
+  isAvailable    Boolean @default(true)
+  licenseNumber  String?
+  createdAt      DateTime @default(now())
+
+  user          User              @relation(fields: [userId], references: [id])
+  phc           PHC?              @relation(fields: [phcId], references: [id])
+  consultations Consultation[]
+  availabilitySlots DoctorAvailabilitySlot[]
+
+  @@map("doctor_profiles")
+}
+
+// ─── Doctor Availability Slots ────────────────────────────────────────────────
+
+model DoctorAvailabilitySlot {
+  id         String     @id @default(cuid())
+  doctorId   String
+  startsAt   DateTime
+  endsAt     DateTime
+  status     SlotStatus @default(AVAILABLE)
+  createdAt  DateTime   @default(now())
+
+  doctor        DoctorProfile @relation(fields: [doctorId], references: [id])
+  consultation  Consultation?
+
+  @@index([doctorId, startsAt])
+  @@map("doctor_availability_slots")
+}
+
+model PHC {
+  id        String  @id @default(cuid())
+  name      String
+  district  String
+  state     String  @default("Gujarat")
+  phone     String?
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime @default(now())
+
+  ashaWorkers ASHAWorker[]
+  doctors     DoctorProfile[]
+  inventory   Inventory[]
+
+  @@map("phcs")
+}
+
+// ─── Triage ───────────────────────────────────────────────────────────────────
+
+model TriageSession {
+  id                  String        @id @default(cuid())
+  patientId           String?
+  createdById         String?       // ASHA worker or patient user id
+  symptomsRaw         String        // original voice/text input
+  symptomsStructured  Json?         // extracted structured symptoms
+  severity            SeverityLevel
+  rationale           String        @db.Text
+  recommendations     String[]
+  disclaimer          String        @db.Text
+  escalationRequired  Boolean       @default(false)
+  audioUrl            String?       // recording stored in Supabase storage
+  languageUsed        String        @default("gu")
+  agentTrace          Json?         // LangChain agent reasoning trace
+  createdAt           DateTime      @default(now())
+
+  patient       Patient?       @relation(fields: [patientId], references: [id])
+  consultations Consultation[]
+
+  @@map("triage_sessions")
+}
+
+// ─── Consultation ─────────────────────────────────────────────────────────────
+
+model Consultation {
+  id               String             @id @default(cuid())
+  triageSessionId  String?
+  patientId        String
+  doctorId         String?
+  slotId           String?            @unique
+  scheduledAt      DateTime?
+  startedAt        DateTime?
+  endedAt          DateTime?
+  status           ConsultationStatus @default(SCHEDULED)
+  priority         PriorityLevel      @default(ROUTINE)
+  queuePosition    Int?               // position in today's queue (nullable = not yet queued)
+  consultationNotes String?           @db.Text  // clinician's clinical notes (post-consult)
+  aiTriageSummary  String?            @db.Text  // AI-generated summary for clinician (read-only input)
+  followUpDate     DateTime?          // next follow-up date set by clinician
+  followUpNotes    String?            @db.Text
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  triageSession TriageSession?         @relation(fields: [triageSessionId], references: [id])
+  patient       Patient                @relation(fields: [patientId], references: [id])
+  doctor        DoctorProfile?         @relation(fields: [doctorId], references: [id])
+  slot          DoctorAvailabilitySlot? @relation(fields: [slotId], references: [id])
+  prescription  Prescription?
+
+  @@index([patientId])
+  @@index([doctorId, scheduledAt])
+  @@index([status, priority])
+  @@map("consultations")
+}
+
+model Prescription {
+  id             String   @id @default(cuid())
+  consultationId String   @unique
+  medicines      Json[]   // [{name, dosage, duration, instructions}]
+  instructionsGu String?  @db.Text  // Gujarati instructions
+  instructionsEn String?  @db.Text
+  issuedAt       DateTime @default(now())
+
+  consultation Consultation @relation(fields: [consultationId], references: [id])
+
+  @@map("prescriptions")
+}
+
+// ─── Inventory ────────────────────────────────────────────────────────────────
+
+model Inventory {
+  id                String          @id @default(cuid())
+  phcId             String
+  medicineName      String
+  medicineNameGu    String?
+  genericName       String?
+  quantity          Int             @default(0)
+  unit              String          @default("tablets")
+  reorderThreshold  Int             @default(50)
+  status            InventoryStatus @default(ADEQUATE)
+  expiryDate        DateTime?
+  // Consumption analytics — updated on each CONSUMPTION transaction
+  dailyConsumption  Float           @default(5)   // average units per day
+  lastRestockedAt   DateTime?
+  lastUpdated       DateTime        @updatedAt
+  updatedById       String?
+
+  phc          PHC                @relation(fields: [phcId], references: [id])
+  transactions StockTransaction[]
+
+  @@unique([phcId, medicineName])
+  @@map("inventory")
+}
+
+// ─── Stock Transactions ───────────────────────────────────────────────────────
+
+model StockTransaction {
+  id              String               @id @default(cuid())
+  inventoryId     String
+  phcId           String
+  medicineName    String
+  type            StockTransactionType
+  quantity        Int                  // positive = in, negative = out
+  quantityBefore  Int
+  quantityAfter   Int
+  notes           String?
+  performedById   String?
+  targetPhcId     String?              // for TRANSFER_OUT / TRANSFER_IN
+  createdAt       DateTime             @default(now())
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id])
+
+  @@index([phcId, medicineName])
+  @@index([createdAt])
+  @@map("stock_transactions")
+}
+
+// ─── Follow-up ────────────────────────────────────────────────────────────────
+
+model FollowupReminder {
+  id          String         @id @default(cuid())
+  patientId   String
+  dueDate     DateTime
+  channel     String         @default("sms") // sms | whatsapp | call
+  status      FollowupStatus @default(PENDING)
+  messageGu   String?        @db.Text
+  messageEn   String?        @db.Text
+  sentAt      DateTime?
+  createdAt   DateTime       @default(now())
+  condition   String?        // which chronic condition this follow-up is for
+
+  patient Patient @relation(fields: [patientId], references: [id])
+
+  @@map("followup_reminders")
+}
+
+// ─── Audit Log ────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String   // e.g. "TRIAGE_CREATED", "CONSULT_SCHEDULED"
+  entityType String   // e.g. "TriageSession", "Patient"
+  entityId   String?
+  payload    Json?    // anonymized payload
+  ipAddress  String?
+  userAgent  String?
+  timestamp  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@map("audit_logs")
+}

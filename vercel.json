@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/v1/followup/cron",
+      "schedule": "0 2 * * *"
+    }
+  ]
+}
